@@ -322,44 +322,64 @@ body.dashboard-page {
     background: linear-gradient(to left, #f5ebd6 92%, #dfd0b2 100%);
 }
 
-/* Cartes de puzzles */
+/* Conteneur principal de la carte du grimoire */
 .puzzle-card {
-    cursor: pointer;
-    text-align: center;
-    transition: transform 0.15s;
-}
-.puzzle-card:hover { transform: scale(1.02); }
-
-.puzzle-card h3 {
-    color: #5c3a18;
-    font-size: 0.95rem;
-    margin-top: 4px;
-}
-
-.puzzle-art {
-    position: relative;
-    height: 85px;
-    border: 3px solid #d4af37; /* Bordure Or */
-    border-radius: 6px;
-    background: linear-gradient(135deg, #2c3e50, #4ca1af);
     display: flex;
-    align-items: flex-end;
-    justify-content: center;
-    padding-bottom: 4px;
+    flex-direction: cd; /* Empile les éléments de haut en bas */
+    flex-direction: column;
+    background-color: #1a1a1a; /* Fond sombre de secours si l'image charge mal */
+    border-radius: 12px;
+    overflow: hidden; /* Empêche les éléments de dépasser des coins arrondis */
+    padding: 10px;
+    gap: 8px; /* Espacement propre entre les éléments */
+    cursor: pointer;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
-.dup-badge {
-    display: inline-block;
-    background: white;
-    color: #1f2937;
-    font-size: 0.7rem;
-    font-weight: 700;
+.puzzle-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
+}
+
+/* Zone visuelle de l'image du puzzle */
+.puzzle-art {
+    width: 100%;
+    height: 140px; /* Ajuste cette hauteur selon tes préférences (ex: 120px ou 160px) */
+    background-size: cover;
+    background-position: center;
+    border-radius: 8px;
+    position: relative;
+    display: flex;
+    align-items: flex-end; /* Aligne les éléments internes en bas si besoin */
+    justify-content: flex-end;
+    padding: 8px;
+}
+
+/* Le compteur de pièces / badge sur l'image (plus discret) */
+.puzzle-art .piece-count {
+    background: rgba(0, 0, 0, 0.7);
+    color: #fff;
     padding: 2px 8px;
     border-radius: 4px;
-    margin-bottom: -10px;
-    position: relative;
-    z-index: 2;
-    box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+    font-size: 0.85rem;
+    font-weight: bold;
+}
+
+/* Le badge des doublons (si tu l'utilises au-dessus ou en-dessous) */
+.dup-badge {
+    font-size: 0.8rem;
+    color: #b0c4de;
+}
+
+/* Le titre du puzzle placé SOUS l'image */
+.puzzle-card h3 {
+    margin: 0;
+    font-size: 1rem;
+    color: #ffffff;
+    text-align: left;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis; /* Évite que les noms trop longs ne cassent la mise en page */
 }
 
 .piece-count {
@@ -535,4 +555,89 @@ body.dashboard-page {
     justify-content: flex-end;
     border-top: 1px solid #2d3748;
     padding-top: 12px;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    position: relative;
+    background-color: #0d0d0d; /* Couleur de secours si l'image met du temps à charger */
+    color: #ffffff;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
+
+/* Couche dédiée à l'image de fond floutée */
+body::before {
+    content: '';
+    position: fixed; /* Fixe pour que le fond ne bouge pas quand on scroll */
+    inset: 0;        /* Remplit tout l'écran (top, right, bottom, left: 0) */
+    background-image: url('images/background.png');
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    filter: blur(8px); /* Ajuste l'intensité du flou ici (ex: 5px, 8px, 12px) */
+    transform: scale(1.05); /* Évite les bords blancs bizarres causés par le flou */
+    z-index: -2;     /* Place l'image tout au fond, derrière tout le reste */
+}
+
+/* Optionnel : Un voile sombre semi-transparent par-dessus l'image pour garder du contraste */
+body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.6); /* Ajuste l'obscurité (0.6 = 60% de noir) */
+    z-index: -1;
+}
+
+@font-face {
+    font-family: 'Norse';
+    src: url('fonts/Norse.otf') format('opentype'); /* Adapte l'extension .otf ou .ttf selon ton fichier */
+    font-weight: normal;
+    font-style: normal;
+}
+
+h1, h2, h3, .puzzle-card h3, #display-name, #modal-puzzle-title {
+    font-family: 'Norse', sans-serif !important;
+    letter-spacing: 2px;
+}
+
+// Dans ton objet Database :
+async signUp(email, password, chief, kingdom, tribe) {
+    // 1. Inscription dans Supabase Auth
+    const { data, error } = await _db.auth.signUp({ email, password });
+    if (error) throw error;
+
+    if (data.user) {
+        // 2. Création de l'entrée dans la table publique 'users'
+        await _db.from('users').insert({ id: data.user.id, email: email });
+
+        // 3. Création du profil joueur dans la table 'players'
+        // (On suppose ici un in_game_id généré ou basé sur le pseudo)
+        const { error: playerError } = await _db.from('players').insert({
+            in_game_id: 'VR_' + Math.floor(Math.random() * 1000000),
+            user_id: data.user.id,
+            player_nick: chief,
+            kingdom: kingdom
+        });
+        if (playerError) throw playerError;
+    }
+    return data.user;
+},
+
+async signIn(email, password) {
+    const { data, error } = await _db.auth.signInWithPassword({ email, password });
+    if (error) throw error;
+    return data.user;
+},
+
+async signOut() {
+    const { error } = await _db.auth.signOut();
+    if (error) throw error;
+    window.location.href = 'index.html';
+},
+
+async getSessionUser() {
+    const { data: { session }, error } = await _db.auth.getSession();
+    if (error || !session) return null;
+    return session.user;
 }

@@ -5,11 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>PuzzleMatch for Viking Rise</title>
     <link rel="stylesheet" href="style.css">
-    <button id="share-btn" class="btn-secondary" title="Share this tool with your tribe">
-    🔗 Share
-</button>
 </head>
 <body class="login-page">
+
+    <!-- Bouton de partage (placé correctement dans le body) -->
+    <button id="share-btn" class="btn-secondary" title="Share this tool with your tribe">
+        🔗 Share
+    </button>
 
     <main class="auth-container">
         <div class="auth-card">
@@ -44,6 +46,12 @@
 
             <!-- 2. SIGN-UP FORM (Masqué par défaut) -->
             <form id="signup-form" class="auth-form hidden">
+                <!-- Champ In-Game ID indispensable pour la table players -->
+                <div class="form-group">
+                    <label for="signup-game-id">In-Game ID</label>
+                    <input type="text" id="signup-game-id" placeholder="e.g. 91394043" required>
+                </div>
+
                 <div class="form-group">
                     <label for="signup-chief">In-Game Chief Name</label>
                     <input type="text" id="signup-chief" placeholder="e.g. RagnarLothbrok" required>
@@ -79,7 +87,7 @@
                 <p id="footer-to-login" class="hidden">Already have an account? <a href="#" id="btn-show-login">Sign In</a></p>
             </div>
 
-            <!-- LE PIED DE PAGE GLOBAL (Version, signature, don) -->
+            <!-- LE PIED DE PAGE GLOBAL -->
             <footer class="app-footer">
                 <div class="footer-left">
                     <span id="app-version">v1.0.0</span> &bull; <span id="last-update-year">2026</span>
@@ -92,7 +100,9 @@
         </div>
     </main>
 
+    <!-- Scripts chargés dans le bon ordre à la fin du body -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="database.js"></script>
     <script src="script.js"></script>
 </body>
-
 </html>

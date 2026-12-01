@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>PuzzleMatch - Dashboard</title>
     <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body class="dashboard-page">
 
@@ -23,17 +24,26 @@
     <!-- CORPS PRINCIPAL EN 3 COLONNES -->
     <div class="dash-layout">
         
-        <!-- COLONNE GAUCHE : Profil & Navigation -->
+        <!-- COLONNE GAUCHE : Profil, Switcher & Navigation -->
         <aside class="sidebar-left">
             <div class="player-info">
+                <div class="form-group" style="margin-bottom: 10px; display: flex; gap: 6px;">
+                    <select id="player-switcher" class="player-select" style="flex: 1; padding: 5px; background: rgba(0,0,0,0.5); color: #fff; border: 1px solid #c59b27; border-radius: 4px;"></select>
+                    <button id="btn-open-add-player" class="btn-secondary" title="Add another character" style="padding: 5px 10px;">+</button>
+                </div>
                 <h2 id="display-name">PLAYER NAME</h2>
                 <p id="display-id">VikingRiseID</p>
-                <p id="display-tribe" class="tribe-badge">[Tribe Name]</p>
+                <div class="player-tags" style="display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-top: 8px;">
+                    <span id="display-kingdom" class="kingdom-badge">Kingdom #[XXX]</span>
+                    <span id="display-tribe" class="tribe-badge">[Tribe Name]</span>
+                </div>
+                <button id="btn-logout" class="btn-secondary" style="margin-top: 15px; width: 100%;">🚪 Logout</button>
             </div>
+            
             <nav class="side-nav">
-                <a href="#" class="nav-item active">📖 Collection</a>
-                <a href="#" class="nav-item">📜 History</a>
-                <a href="#" class="nav-item">👤 My Profile</a>
+                <a href="#" id="nav-collection" class="nav-item active">📖 Collection</a>
+                <a href="#" id="nav-history" class="nav-item">📜 History</a>
+                <a href="#" id="nav-profile" class="nav-item">👤 My Profile</a>
             </nav>
         </aside>
 
@@ -42,12 +52,46 @@
             <button id="btn-prev-page" class="page-arrow prev" title="Previous page">&#9664;</button>
             
             <div class="book-spread">
-                <!-- Rempli dynamiquement par script.js -->
                 <div class="book-page left-page" id="left-page-grid"></div>
                 <div class="book-page right-page" id="right-page-grid"></div>
             </div>
 
             <button id="btn-next-page" class="page-arrow next" title="Next page">&#9654;</button>
+        </main>
+
+        <!-- VUE HISTORIQUE (Masquée par défaut) -->
+        <main id="history-view" class="grimoire-container hidden" style="flex-direction: column; align-items: stretch; padding: 20px; overflow-y: auto;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                <h2>Inventory Audit History</h2>
+                <button id="btn-refresh-history" class="btn-secondary">🔄 Refresh</button>
+            </div>
+                <div style="background: rgba(0,0,0,0.6); border: 1px solid #444; border-radius: 8px; overflow: hidden;">
+                <table style="width: 100%; border-collapse: collapse; text-align: left; color: #fff; font-size: 0.9em;">
+                    <thead>
+                        <tr style="background: rgba(197, 155, 39, 0.2); border-bottom: 1px solid #444;">
+                            <th style="padding: 12px;">Date / Time</th>
+                            <th style="padding: 12px;">Player ID</th>
+                            <th style="padding: 12px;">Puzzle</th>
+                            <th style="padding: 12px;">Piece</th>
+                            <th style="padding: 12px;">Change</th>
+                        </tr>
+                    </thead>
+                    <tbody id="history-table-body">
+                        <!-- Rempli dynamiquement par JS -->
+                    </tbody>
+                </table>
+            </div>
+        </main>
+
+        <!-- VUE PROFIL (Masquée par défaut, s'affiche via "My Profile") -->
+        <main id="profile-view" class="grimoire-container hidden" style="flex-direction: column; align-items: stretch; padding: 20px; overflow-y: auto;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                <h2>My Characters (Main & Farms)</h2>
+                <button id="btn-profile-add-player" class="btn-primary">+ Add Character</button>
+            </div>
+            <div id="players-management-list" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 15px;">
+                <!-- Rempli dynamiquement par JS -->
+            </div>
         </main>
 
         <!-- COLONNE DROITE : Action principale -->
@@ -68,26 +112,109 @@
         </div>
     </footer>
 
-    <script src="script.js"></script>
-
-    <!-- FENÊTRE MODALE DE GESTION DES PIÈCES -->
+    <!-- MODALE GESTION DES PIÈCES -->
     <div id="puzzle-modal" class="modal-overlay hidden">
         <div class="modal-card">
             <header class="modal-header">
                 <h2 id="modal-puzzle-title">Puzzle Name</h2>
                 <button id="close-modal" class="btn-close">&times;</button>
             </header>
-            
             <div class="modal-body">
                 <p class="modal-instructions">Click on a piece to increment its quantity (Left-click: +1, Right-click: -1).</p>
-                <!-- La grille de pièces sera injectée ici dynamiquement par JavaScript -->
                 <div id="pieces-grid" class="pieces-grid"></div>
             </div>
-
             <footer class="modal-footer">
                 <button id="btn-save-puzzle" class="btn-primary">Save & Close</button>
             </footer>
         </div>
     </div>
+
+    <!-- MODALE AJOUT DE PERSONNAGE -->
+    <div id="add-player-modal" class="modal-overlay hidden">
+        <div class="modal-card" style="max-width: 400px;">
+            <header class="modal-header">
+                <h2>Add New Character</h2>
+                <button id="close-add-player-modal" class="btn-close">&times;</button>
+            </header>
+            <form id="add-player-form" class="modal-body">
+                <div class="form-group">
+                    <label for="new-player-id">In-Game ID</label>
+                    <input type="text" id="new-player-id" placeholder="e.g. 91394044" required>
+                </div>
+                <div class="form-group">
+                    <label for="new-player-nick">Chief Name</label>
+                    <input type="text" id="new-player-nick" placeholder="e.g. FarmAmduskias" required>
+                </div>
+                <div class="form-group">
+                    <label for="new-player-kingdom">Kingdom #</label>
+                    <input type="number" id="new-player-kingdom" placeholder="e.g. 754" required>
+                </div>
+                <div class="form-group">
+                    <label for="new-player-tribe">Tribe</label>
+                    <select id="new-player-tribe" style="width: 100%; padding: 8px; border-radius: 4px; background: rgba(0,0,0,0.5); color: #fff; border: 1px solid #c59b27;"></select>
+                </div>
+                <footer class="modal-footer" style="margin-top: 15px;">
+                    <button type="submit" class="btn-primary">Add Character</button>
+                </footer>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODALE ÉDITION DE PERSONNAGE -->
+    <div id="edit-player-modal" class="modal-overlay hidden">
+        <div class="modal-card" style="max-width: 400px;">
+            <header class="modal-header">
+                <h2>Edit Character</h2>
+                <button id="close-edit-player-modal" class="btn-close">&times;</button>
+            </header>
+            <form id="edit-player-form" class="modal-body">
+                <input type="hidden" id="edit-player-id">
+                <div class="form-group">
+                    <label>In-Game ID (Read-only)</label>
+                    <input type="text" id="edit-player-id-display" disabled style="opacity: 0.6;">
+                </div>
+                <div class="form-group">
+                    <label for="edit-player-nick">Chief Name</label>
+                    <input type="text" id="edit-player-nick" required>
+                </div>
+                <div class="form-group">
+                    <label for="edit-player-kingdom">Kingdom #</label>
+                    <input type="number" id="edit-player-kingdom" required>
+                </div>
+                <div class="form-group">
+                    <label for="edit-player-tribe">Tribe</label>
+                    <select id="edit-player-tribe" style="width: 100%; padding: 8px; border-radius: 4px; background: rgba(0,0,0,0.5); color: #fff; border: 1px solid #c59b27;"></select>
+                </div>
+                <footer class="modal-footer" style="margin-top: 15px;">
+                    <button type="submit" class="btn-primary">Save Changes</button>
+                </footer>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODALE FIND MATCH (Échanges de Tribu) -->
+    <div id="match-modal" class="modal-overlay hidden">
+        <div class="modal-card" style="max-width: 650px; width: 90%;">
+            <header class="modal-header">
+                <h2>Tribe Trade Finder (Find Match)</h2>
+                <button id="close-match-modal" class="btn-close">&times;</button>
+            </header>
+            
+            <div class="modal-body" style="max-height: 60vh; overflow-y: auto;">
+                <p class="modal-instructions" id="match-instructions">Comparing your collection with your tribe members...</p>
+                <div id="match-results-container">
+                    <!-- Résultat des correspondances injecté par JS -->
+                </div>
+            </div>
+
+            <footer class="modal-footer">
+                <button id="btn-close-match" class="btn-secondary">Close</button>
+            </footer>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="database.js"></script>
+    <script src="script.js"></script>
 </body>
 </html>
